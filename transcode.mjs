@@ -1,6 +1,6 @@
-// transcode.mjs â€” Twemax: turns each new video / reel into HLS (like YouTube): 1080p Â· 720p Â· 480p Â· 360p Â· 240p Â· 144p
-// (only the ones at or under the video's own size), saved in Supabase Storage (content/hls/<post id>/â€¦),
-// then written on the post: posts.settings.hls = { master, levels: { "720p": url, â€¦ } }.
+// transcode.mjs - Twemax: turns each new video / reel into HLS (like YouTube): 1080p | 720p | 480p | 360p | 240p | 144p
+// (only the ones at or under the video's own size), saved in Supabase Storage (content/hls/<post id>/...),
+// then written on the post: posts.settings.hls = { master, levels: { "720p": url, ... } }.
 // Run by GitHub Actions every 10 minutes (.github/workflows/transcode.yml). Needs Node 20+ and ffmpeg.
 // Secrets: SUPABASE_URL, SUPABASE_SERVICE_KEY (never in the code).
 import { execFileSync } from 'node:child_process';
@@ -25,7 +25,7 @@ const LADDER = [
 
 async function api(path, init = {}) {
     const r = await fetch(`${URL_}${path}`, { ...init, headers: { ...H, ...(init.headers || {}) } });
-    if (!r.ok) throw new Error(`${init.method || 'GET'} ${path} â†’ ${r.status} ${await r.text()}`);
+    if (!r.ok) throw new Error(`${init.method || 'GET'} ${path} -> ${r.status} ${await r.text()}`);
     return r.status === 204 ? null : r.json().catch(() => null);
 }
 
@@ -52,11 +52,12 @@ async function upload(dir, prefix) {
     for (let i = 0; i < files.length; i += 8) {
         await Promise.all(files.slice(i, i + 8).map(async f => {
             const path = `${prefix}/${relative(dir, f).replace(/\\/g, '/')}`;
-            const type = f.endsWith('.m3u8') ? 'application/vnd.apple.mpegurl' : 'video/mp2t';
+            // (audio/mpegurl: a name of the HLS list the bucket accepts - it takes image/*, video/*, audio/* only)
+            const type = f.endsWith('.m3u8') ? 'audio/mpegurl' : 'video/mp2t';
             const r = await fetch(`${URL_}/storage/v1/object/${BUCKET}/${path}`, {
                 method: 'POST', headers: { ...H, 'Content-Type': type, 'x-upsert': 'true', 'cache-control': 'max-age=31536000' }, body: readFileSync(f)
             });
-            if (!r.ok) throw new Error(`upload ${path} â†’ ${r.status} ${await r.text()}`);
+            if (!r.ok) throw new Error(`upload ${path} -> ${r.status} ${await r.text()}`);
         }));
     }
     return files.length;
