@@ -14,13 +14,15 @@ const PER_RUN = Number(process.env.PER_RUN || 3);
 if (!URL_ || !KEY) { console.error('SUPABASE_URL / SUPABASE_SERVICE_KEY missing'); process.exit(1); }
 
 const H = { apikey: KEY, Authorization: `Bearer ${KEY}` };
+// (like YouTube: each level as light as it can look good - quality fixed by CRF, capped by `max` so a hard
+// scene never asks more than the net of that level)
 const LADDER = [
-    { h: 1080, v: '5000k', a: '128k' },
-    { h: 720, v: '2800k', a: '128k' },
-    { h: 480, v: '1400k', a: '96k' },
-    { h: 360, v: '800k', a: '96k' },
-    { h: 240, v: '450k', a: '64k' },
-    { h: 144, v: '250k', a: '64k' }
+    { h: 1080, max: 3500, a: '128k' },
+    { h: 720, max: 2000, a: '128k' },
+    { h: 480, max: 1000, a: '96k' },
+    { h: 360, max: 600, a: '96k' },
+    { h: 240, max: 350, a: '64k' },
+    { h: 144, max: 180, a: '64k' }
 ];
 
 async function api(path, init = {}) {
@@ -89,11 +91,11 @@ async function one(post) {
     const args = ['-y', '-i', input, '-filter_complex', filter];
     levels.forEach((l, i) => {
         args.push('-map', `[v${i}]`);
-        args.push(`-c:v:${i}`, 'libx264', `-b:v:${i}`, l.v, `-maxrate:v:${i}`, l.v, `-bufsize:v:${i}`, String(parseInt(l.v, 10) * 2) + 'k');
+        args.push(`-c:v:${i}`, 'libx264', `-crf:v:${i}`, '23', `-maxrate:v:${i}`, `${l.max}k`, `-bufsize:v:${i}`, `${l.max * 2}k`);
         if (hasAudio) args.push('-map', '0:a:0', `-c:a:${i}`, 'aac', `-b:a:${i}`, l.a, '-ac', '2');
     });
     args.push(
-        '-preset', 'veryfast', '-profile:v', 'main', '-pix_fmt', 'yuv420p',
+        '-preset', 'medium', '-profile:v', 'main', '-pix_fmt', 'yuv420p',
         // (a key picture every 4 s in every level: the player can change level at each piece)
         '-force_key_frames', 'expr:gte(t,n_forced*4)', '-sc_threshold', '0',
         '-f', 'hls', '-hls_time', '4', '-hls_playlist_type', 'vod', '-hls_flags', 'independent_segments',
